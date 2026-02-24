@@ -1,0 +1,137 @@
+version: '3.9'
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: rentradar-postgres
+    environment:
+      POSTGRES_DB: rentradar
+      POSTGRES_USER: rentradar
+      POSTGRES_PASSWORD: rentradar_dev_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./supabase/migrations:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rentradar"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Redis Cache
+  redis:
+    image: redis:7-alpine
+    container_name: rentradar-redis
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # FastAPI Backend
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: rentradar-backend
+    environment:
+      DATABASE_URL: postgresql://rentradar:rentradar_dev_password@postgres:5432/rentradar
+      REDIS_URL: redis://redis:6379
+      SUPABASE_URL: http://postgres:5432
+      SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0
+      SUPABASE_SERVICE_ROLE_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImV4cCI6MTk4MzgxMjk5Nn0.EGIM96RAZx35lJzdJsyH-qQwv8Hdp7fsn3W0YpN81IU
+      JWT_SECRET: your-super-secret-jwt-key-change-in-production
+      STRIPE_SECRET_KEY: sk_test_your_stripe_secret_key
+      STRIPE_WEBHOOK_SECRET: whsec_your_webhook_secret
+      STRIPE_PRICE_ID_FREE: price_free_tier
+      STRIPE_PRICE_ID_PREMIUM: price_premium_monthly
+      STRIPE_PRICE_ID_AGENCY: price_agency_monthly
+      OPENAI_API_KEY: your-openai-api-key
+      SENDGRID_API_KEY: your-sendgrid-api-key
+      DOMAIN_API_KEY: your-domain-api-key
+      ABS_API_KEY: your-abs-api-key
+      ENVIRONMENT: development
+      LOG_LEVEL: DEBUG
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/app
+      - ./backend/ml/models:/app/ml/models
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+  # ETL Worker
+  etl:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: rentradar-etl
+    environment:
+      DATABASE_URL: postgresql://rentradar:rentradar_dev_password@postgres:5432/rentradar
+      REDIS_URL: redis://redis:6379
+      DOMAIN_API_KEY: your-domain-api-key
+      ABS_API_KEY: your-abs-api-key
+      ENVIRONMENT: development
+    volumes:
+      - ./backend:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: python -m etl.main
+
+  # ML Training Worker
+  ml-trainer:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: rentradar-ml-trainer
+    environment:
+      DATABASE_URL: postgresql://rentradar:rentradar_dev_password@postgres:5432/rentradar
+      REDIS_URL: redis://redis:6379
+    volumes:
+      - ./backend:/app
+      - ./backend/ml/models:/app/ml/models
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: python -m ml.train
+
+  # Next.js Frontend
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: rentradar-frontend
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8000
+      NEXT_PUBLIC_SUPABASE_URL: http://localhost:5432
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0
+      NEXT_PUBLIC_MAPBOX_TOKEN: your-mapbox-public-token
+      NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: pk_test_your_stripe_publishable_key
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+      - /app/.next
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  default:
+    name: rentradar-network

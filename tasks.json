@@ -1,0 +1,105 @@
+{
+  "tasks": [
+    {
+      "id": 1,
+      "title": "Initialize Supabase Infrastructure and Database Schema",
+      "status": "pending",
+      "details": "Provision a new Supabase project in the ap-southeast-2 region. Design and apply the PostgreSQL schema including tables for `users`, `profiles`, `suburbs`, `historical_rent_data`, `forecasts`, `alerts`, and `subscriptions`. Configure RLS policies to ensure users can only access their own profile data while making suburb data public (read-only). Set up environment variables for database URLs and service keys.",
+      "priority": "high",
+      "description": "Set up the Supabase project, configure PostgreSQL tables, and establish Row Level Security (RLS) policies to secure user data and rental statistics.",
+      "dependencies": [],
+      "testStrategy": "Verify connection to the database via a script. Run SQL unit tests to confirm table creation, foreign key constraints, and RLS enforcement (e.g., attempt to read another user's private data and expect a 403 error)."
+    },
+    {
+      "id": 2,
+      "title": "Implement Data Ingestion Pipeline (ETL)",
+      "status": "pending",
+      "details": "Develop a Python service using `requests` and `pandas`. Implement scheduled polling (every 15 mins) for Domain/PropTrack APIs to fetch listing data. Integrate ABS data for demographics. Implement a transformation layer to normalize data formats (e.g., currency, date formats) before insertion into the `historical_rent_data` table. Include rate-limiting logic (exponential backoff) to respect API quotas.",
+      "priority": "high",
+      "description": "Create Python scripts to poll external APIs (Domain, ABS) for rental data, normalize it, and store it in PostgreSQL.",
+      "dependencies": [],
+      "testStrategy": "Run the ETL script against a mock API response to verify data parsing and database insertion. Check logs for successful execution and error handling on rate limit triggers."
+    },
+    {
+      "id": 3,
+      "title": "Develop ML Forecasting Engine (XGBoost)",
+      "status": "pending",
+      "details": "Using Python (Scikit-learn/XGBoost), create a training pipeline that fetches data from Postgres. Feature engineer inputs including historical price trends, vacancy rates, and migration data. Train the model to output a 3-6 month price forecast with confidence intervals. Serialize the trained model for use by the API. Implement a retraining schedule (e.g., weekly) to account for model drift.",
+      "priority": "high",
+      "description": "Build and train the XGBoost machine learning model to predict rent trends for the next 3-6 months based on historical and demographic data.",
+      "dependencies": [],
+      "testStrategy": "Perform backtesting using historical data (split 80/20 train/test). Verify that the Mean Absolute Percentage Error (MAPE) is within the target ±5%. Unit test the prediction function with known input vectors."
+    },
+    {
+      "id": 4,
+      "title": "Build FastAPI Backend Services with Redis Caching",
+      "status": "pending",
+      "details": "Scaffold a FastAPI project. Create endpoints for `/predict/{suburb_id}`, `/market-stats/{suburb_id}`, and `/affordability`. Integrate the serialized ML model from Task 3 to serve predictions. Implement Redis caching: check cache for a suburb's forecast before invoking the ML model; if missing, compute and cache with a TTL (e.g., 24 hours). Ensure endpoints are secured where necessary using Supabase Auth JWT validation.",
+      "priority": "high",
+      "description": "Develop the Python FastAPI application to expose ML predictions and market data, integrated with Redis for high-performance caching.",
+      "dependencies": [],
+      "testStrategy": "Use Pytest to test API endpoints. Verify response times are <200ms for cached data and <2s for uncached calculations. Validate that invalid JWT tokens return 401 Unauthorized."
+    },
+    {
+      "id": 5,
+      "title": "Frontend Architecture Setup and Authentication Flow",
+      "status": "pending",
+      "details": "Set up Next.js App Router with Shadcn/UI components. Configure Supabase Auth helper for Next.js. Create pages/components for Sign Up, Login, Password Reset, and User Profile. Implement protected routes that redirect unauthenticated users. Store session tokens securely and handle token refreshing automatically.",
+      "priority": "high",
+      "description": "Initialize the Next.js 16 application with TypeScript and Tailwind, and implement the complete user authentication flow using Supabase Auth.",
+      "dependencies": [],
+      "testStrategy": "Cypress E2E tests for the registration and login flows. Verify that protected routes (e.g., /dashboard) are inaccessible without a valid session. Check for successful redirection after login."
+    },
+    {
+      "id": 6,
+      "title": "Implement Interactive Vacancy Heatmap (Mapbox)",
+      "status": "pending",
+      "details": "Obtain Australian suburb boundary GeoJSON (GNAF/ABS). Set up Mapbox GL JS in a React component. Create a data layer that colors suburb polygons based on vacancy rate thresholds (e.g., Red < 1%, Green > 3%). Implement zoom-dependent rendering for performance. Add tooltips that display the suburb name and current vacancy rate on hover.",
+      "priority": "medium",
+      "description": "Integrate Mapbox GL JS to display a nationwide map with a choropleth layer visualizing vacancy rates by suburb.",
+      "dependencies": [],
+      "testStrategy": "Visual regression testing to ensure map loads correctly. Verify that clicking/hovering a suburb displays the correct data matching the database. Profile performance to ensure 60fps scrolling/zooming."
+    },
+    {
+      "id": 7,
+      "title": "Develop Suburb Analytics Dashboard and Visualization",
+      "status": "pending",
+      "details": "Build the `/suburb/[id]` dynamic route. Fetch forecast data from the FastAPI backend. Use Recharts to render a line chart showing historical rent vs. predicted rent (with confidence intervals). Implement the 'Rental Affordability Score' gauge component. Add sections for demographic insights and market summary generated by GPT-4o (via backend proxy).",
+      "priority": "medium",
+      "description": "Create the Suburb Detail page featuring forecast charts, affordability gauges, and key metrics using Recharts or similar libraries.",
+      "dependencies": [],
+      "testStrategy": "Unit test UI components with Jest/React Testing Library. Verify that charts render data points accurately matching the API response. Test responsiveness on mobile and desktop viewports."
+    },
+    {
+      "id": 8,
+      "title": "Implement Real-time Price Alert System",
+      "status": "pending",
+      "details": "Create an `alerts` table in Postgres. Implement a backend background worker (or Supabase Database Webhook) that triggers when new forecast data meets user criteria (e.g., 'Notify if Rent < $500'). Integrate SendGrid/AWS SES for email delivery. On the frontend, build a UI for users to create, edit, and delete alerts.",
+      "priority": "medium",
+      "description": "Build the backend logic and frontend UI for users to set custom rent price alerts, utilizing Supabase Realtime and email notifications.",
+      "dependencies": [],
+      "testStrategy": "Create a test alert for a specific price threshold. Manually update a suburb's price in the DB to trigger the condition. Verify that an email is received and a notification appears in the app (if using in-app notifications)."
+    },
+    {
+      "id": 9,
+      "title": "Develop Landlord Appraisal and Investor Yield Tools",
+      "status": "pending",
+      "details": "Build the 'Appraisal' tab: Create a form for property specs (beds, baths, type). logic to query the backend for comparable properties and return Low/Median/High rent estimates. Build the 'Yield Tracker' tab: Allow investors to add suburbs to a watchlist and display a table with Yield %, Days on Market, and Capital Growth. Persist these watchlists in the user's profile.",
+      "priority": "medium",
+      "description": "Create specialized calculator interfaces for Landlords (Rent Appraisal) and Investors (Yield Tracking).",
+      "dependencies": [],
+      "testStrategy": "Input known property data into the Appraisal tool and compare the output against a manual calculation of the median rent for that area. Verify that the Investor Watchlist persists across page reloads."
+    },
+    {
+      "id": 10,
+      "title": "Integrate Stripe Subscription and Billing Logic",
+      "status": "pending",
+      "details": "Set up Stripe products and price IDs. Implement API endpoints to create Checkout Sessions and handle Webhooks (e.g., `invoice.payment_succeeded`, `customer.subscription.updated`). Update the `subscriptions` table in Supabase based on webhook events. Create frontend middleware/HOC to restrict access to Premium features (e.g., 6-month forecasts, advanced heatmaps) based on subscription status.",
+      "priority": "high",
+      "description": "Implement Stripe Checkout and Customer Portal to manage subscription tiers (Free, Premium, Agency) and gate advanced features.",
+      "dependencies": [],
+      "testStrategy": "Use Stripe CLI to simulate payment events. Verify that a user's status updates from 'Free' to 'Premium' in the database upon successful payment. specific premium routes are accessible only after upgrade."
+    }
+  ],
+  "expanded_tasks": []
+}
